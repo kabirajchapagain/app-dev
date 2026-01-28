@@ -1,0 +1,169 @@
+@page "/analytics"
+@using JournalApp.Models
+@using JournalApp.Services
+@inject IAnalyticsService AnalyticsService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-8 mb-16">
+    <MudStack Spacing="4">
+        <MudText Typo="Typo.h4" GutterBottom="true">Analytics Insights</MudText>
+
+        <MudPaper Class="pa-4">
+            <MudGrid VerticalAlign="VerticalAlign.Center">
+                <MudItem xs="12" sm="6" md="4">
+                    <MudDateRangePicker Label="Select Date Range" @bind-DateRange="_dateRange" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="8">
+                    <MudStack Row="true" Spacing="2" Justify="Justify.FlexStart" AlignItems="AlignItems.Center">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => SetQuickFilter(7))">Last 7 Days</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => SetQuickFilter(30))">Last 30 Days</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => SetQuickFilter(90))">Last 90 Days</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SetAllTime">All Time</MudButton>
+                        <MudSpacer />
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" Color="Color.Primary" OnClick="LoadAnalyticsAsync" Loading="_loading" />
+                    </MudStack>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-7" />
+        }
+        else
+        {
+            <MudGrid>
+                <!-- Key Stats -->
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Class="pa-4 d-flex flex-column align-center justify-center" Style="height: 100%">
+                        <MudText Typo="Typo.subtitle1" Color="Color.Secondary">Total Entries</MudText>
+                        <MudText Typo="Typo.h3">@_analytics.TotalEntries</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Class="pa-4 d-flex flex-column align-center justify-center" Style="height: 100%">
+                        <MudText Typo="Typo.subtitle1" Color="Color.Secondary">Avg Word Count</MudText>
+                        <MudText Typo="Typo.h3">@_analytics.AverageWordCount.ToString("F0")</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="6">
+                    <MudPaper Class="pa-4 d-flex align-center justify-center" Style="height: 100%">
+                        <MudStack AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.subtitle1" Color="Color.Secondary">Most Frequent Mood</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center">
+                                <MudText Typo="Typo.h3">@_analytics.MostFrequentMoodEmoji</MudText>
+                                <MudText Typo="Typo.h4" Class="ml-2">@_analytics.MostFrequentMood</MudText>
+                            </MudStack>
+                        </MudStack>
+                    </MudPaper>
+                </MudItem>
+
+                <!-- Mood Distribution Chart -->
+                <MudItem xs="12" md="6">
+                    <MudPaper Class="pa-4" Style="height: 100%">
+                        <MudText Typo="Typo.h6" Class="mb-4">Mood Distribution</MudText>
+                        @if (_analytics.MoodDistribution.Any())
+                        {
+                            <MudChart ChartType="ChartType.Donut" 
+                                      InputData="@_analytics.MoodDistribution.Values.Select(v => (double)v).ToArray()" 
+                                      InputLabels="@_analytics.MoodDistribution.Keys.ToArray()" 
+                                      Width="100%" Height="300px" />
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Info">No mood data available for this range.</MudAlert>
+                        }
+                    </MudPaper>
+                </MudItem>
+
+                <!-- Top Tags Chart -->
+                <MudItem xs="12" md="6">
+                    <MudPaper Class="pa-4" Style="height: 100%">
+                        <MudText Typo="Typo.h6" Class="mb-4">Top 10 Tags</MudText>
+                        @if (_analytics.TopTags.Any())
+                        {
+                            <MudChart ChartType="ChartType.Bar" 
+                                      ChartSeries="@_tagSeries" 
+                                      XAxisLabels="@_analytics.TopTags.Keys.ToArray()" 
+                                      Width="100%" Height="300px" />
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Info">No tag data available for this range.</MudAlert>
+                        }
+                    </MudPaper>
+                </MudItem>
+
+                <!-- Word Count Trend -->
+                <MudItem xs="12">
+                    <MudPaper Class="pa-4">
+                        <MudText Typo="Typo.h6" Class="mb-4">Word Count Trends</MudText>
+                        @if (_analytics.WordCountTrends.Any())
+                        {
+                            <MudChart ChartType="ChartType.Line" 
+                                      ChartSeries="@_wordCountSeries" 
+                                      XAxisLabels="@_analytics.WordCountTrends.Select(t => t.Date.ToString("MM/dd")).ToArray()" 
+                                      Width="100%" Height="350px" />
+                        }
+                        else
+                        {
+                            <MudAlert Severity="Severity.Info">No trend data available for this range.</MudAlert>
+                        }
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        }
+    </MudStack>
+</MudContainer>
+
+@code {
+    private bool _loading = true;
+    private DateRange _dateRange = new DateRange(DateTime.Today.AddDays(-30), DateTime.Today);
+    private AnalyticsViewModel _analytics = new();
+    private List<ChartSeries> _wordCountSeries = new();
+    private List<ChartSeries> _tagSeries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAnalyticsAsync();
+    }
+
+    private async Task LoadAnalyticsAsync()
+    {
+        _loading = true;
+        try
+        {
+            _analytics = await AnalyticsService.GetAnalyticsAsync(_dateRange.Start, _dateRange.End);
+            
+            _wordCountSeries = new List<ChartSeries>
+            {
+                new ChartSeries { Name = "Word Count", Data = _analytics.WordCountTrends.Select(t => (double)t.WordCount).ToArray() }
+            };
+
+            _tagSeries = new List<ChartSeries>
+            {
+                new ChartSeries { Name = "Occurrences", Data = _analytics.TopTags.Values.Select(v => (double)v).ToArray() }
+            };
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Error loading analytics: " + ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SetQuickFilter(int days)
+    {
+        _dateRange = new DateRange(DateTime.Today.AddDays(-days), DateTime.Today);
+        await LoadAnalyticsAsync();
+    }
+
+    private async Task SetAllTime()
+    {
+        _dateRange = new DateRange(null, null);
+        await LoadAnalyticsAsync();
+    }
+}

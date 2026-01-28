@@ -1,0 +1,234 @@
+@page "/dashboard"
+@page "/"
+@using JournalApp.Models
+@using JournalApp.Data
+@inject NavigationManager Navigation
+@inject IAuthService AuthService
+@inject IJournalService JournalService
+@inject IAnalyticsService AnalyticsService
+@inject ISnackbar Snackbar
+
+<PageTitle>Dashboard - Journal App</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    
+    <!-- Greeting -->
+    <MudText Typo="Typo.h3" Color="Color.Primary" Class="mb-2">@GetGreeting()</MudText>
+    <MudText Typo="Typo.body1" Color="Color.Error" Class="mb-4">Today is @DateTime.Today.ToString("dddd, MMMM dd")</MudText>
+
+    <!-- Stats Cards -->
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="2" Class="pa-6 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Color="Color.Error" Size="Size.Large" Class="mb-2" />
+                <MudText Typo="Typo.h4" Class="font-weight-bold">@(_streakInfo?.CurrentStreak ?? 0)</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Error" Class="text-uppercase">Current Streak</MudText>
+            </MudPaper>
+        </MudItem>
+        
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="2" Class="pa-6 text-center" Style="border-radius: 12px;">
+                <MudIcon Icon="@Icons.Material.Filled.MenuBook" Color="Color.Primary" Size="Size.Large" Class="mb-2" />
+                <MudText Typo="Typo.h4" Class="font-weight-bold">@(_vm?.TotalEntries ?? 0)</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Error" Class="text-uppercase">Total Entries</MudText>
+            </MudPaper>
+        </MudItem>
+        
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="2" Class="pa-6 text-center" Style="border-radius: 12px;">
+                <MudText Typo="Typo.h3" Class="mb-1">@(_vm?.MostFrequentMoodEmoji ?? "❓")</MudText>
+                <MudText Typo="Typo.h4" Class="font-weight-bold">@(_vm?.MostFrequentMood ?? "None")</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Error" Class="text-uppercase">Top Mood</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudGrid Class="mt-6">
+        <!-- Quick Actions -->
+        <MudItem xs="12" md="8">
+            <MudPaper Elevation="2" Class="pa-6" Style="border-radius: 12px;">
+                <MudText Typo="Typo.h5" Class="mb-6 font-weight-bold">Quick Actions</MudText>
+                <MudGrid Spacing="3">
+                    <MudItem xs="4">
+                        <MudPaper Elevation="0" Class="pa-4 text-center cursor-pointer hover-effect" 
+                                  @onclick="@(() => Nav("/editor"))" Style="background: var(--mud-palette-background-grey); border-radius: 8px;">
+                            <MudIcon Icon="@Icons.Material.Filled.AddCircle" Color="Color.Primary" Size="Size.Large" />
+                            <MudText Typo="Typo.body1" Class="mt-2 font-weight-bold">New Entry</MudText>
+                        </MudPaper>
+                    </MudItem>
+                    
+                    <MudItem xs="4">
+                        <MudPaper Elevation="0" Class="pa-4 text-center cursor-pointer hover-effect" 
+                                  @onclick="@(() => Nav("/calendar"))" Style="background: var(--mud-palette-background-grey); border-radius: 8px;">
+                            <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Color="Color.Secondary" Size="Size.Large" />
+                            <MudText Typo="Typo.body1" Class="mt-2 font-weight-bold">Calendar</MudText>
+                        </MudPaper>
+                    </MudItem>
+                    
+                    <MudItem xs="4">
+                        <MudPaper Elevation="0" Class="pa-4 text-center cursor-pointer hover-effect" 
+                                  @onclick="@(() => Nav("/timeline"))" Style="background: var(--mud-palette-background-grey); border-radius: 8px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Timeline" Color="Color.Info" Size="Size.Large" />
+                            <MudText Typo="Typo.body1" Class="mt-2 font-weight-bold">Timeline</MudText>
+                        </MudPaper>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+
+            <!-- Recent Memories -->
+            <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
+                <div class="d-flex justify-space-between align-center mb-4">
+                    <MudText Typo="Typo.h5" Class="font-weight-bold">Recent Memories</MudText>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward" 
+                               OnClick="@(() => Nav("/timeline"))">VIEW ALL</MudButton>
+                </div>
+                
+                @if (_recentEntries != null && _recentEntries.Any())
+                {
+                    <MudList T="JournalEntry" Clickable="true">
+                        @foreach (var entry in _recentEntries)
+                        {
+                            <MudListItem T="JournalEntry" OnClick="@(() => Nav($"/editor/{entry.Date:yyyy-MM-dd}"))" 
+                                         Class="mb-2" Style="background: var(--mud-palette-background-grey); border-radius: 8px;">
+                                <div class="d-flex justify-space-between align-center">
+                                    <div>
+                                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@entry.Title</MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@entry.Date.ToShortDateString()</MudText>
+                                    </div>
+                                    <div class="d-flex">
+                                        @if (entry.Moods != null)
+                                        {
+                                            @foreach (var em in entry.Moods.Take(2))
+                                            {
+                                                @if (em.Mood != null)
+                                                {
+                                                    <span class="ml-1" style="font-size: 1.2rem;">@em.Mood.Emoji</span>
+                                                }
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            </MudListItem>
+                        }
+                    </MudList>
+                }
+                else
+                {
+                    <div class="text-center pa-8">
+                        <MudIcon Icon="@Icons.Material.Filled.EditNote" Size="Size.Large" Color="Color.Default" />
+                        <MudText Typo="Typo.h6" Class="mt-4">No entries yet</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">Start capturing your thoughts today.</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Nav("/editor"))">WRITE FIRST ENTRY</MudButton>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <!-- Insights -->
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="2" Class="pa-6" Style="border-radius: 12px;">
+                <MudText Typo="Typo.h5" Class="mb-4 font-weight-bold">Insights</MudText>
+                
+                <MudText Typo="Typo.caption" Color="Color.Error" Class="text-uppercase font-weight-bold">This Month</MudText>
+                
+                <div class="d-flex justify-space-between mt-4">
+                    <MudText>Entries</MudText>
+                    <MudText Typo="Typo.h6" Class="font-weight-bold">@(_vm?.TotalEntries ?? 0)</MudText>
+                </div>
+                
+                <div class="d-flex justify-space-between mb-4">
+                    <MudText>Avg. Word Count</MudText>
+                    <MudText Typo="Typo.h6" Class="font-weight-bold">@((int)(_vm?.AverageWordCount ?? 0))</MudText>
+                </div>
+                
+                <MudDivider Class="my-4" />
+                
+                <MudText Typo="Typo.body2" Class="mb-4 font-weight-bold">Mood Distribution</MudText>
+                @if (_vm?.MoodDistributionPercent != null)
+                {
+                    @foreach (var mood in _vm.MoodDistributionPercent.Take(3))
+                    {
+                        <div class="mb-3">
+                            <div class="d-flex justify-space-between mb-1">
+                                <MudText Typo="Typo.caption">@mood.Key</MudText>
+                                <MudText Typo="Typo.caption">@mood.Value%</MudText>
+                            </div>
+                            <MudProgressLinear Value="@mood.Value" Color="Color.Primary" Size="Size.Small" Style="border-radius: 4px;" />
+                        </div>
+                    }
+                }
+                
+                <MudButton Variant="Variant.Outlined" FullWidth="true" Class="mt-4" OnClick="@(() => Nav("/analytics"))">FULL REPORT</MudButton>
+            </MudPaper>
+
+            <!-- App Management -->
+            <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 12px;">
+                <MudText Typo="Typo.h5" Class="mb-4 font-weight-bold">App Management</MudText>
+                
+                <MudButton StartIcon="@Icons.Material.Filled.Settings" Variant="Variant.Outlined" FullWidth="true" Class="mb-3" 
+                           OnClick="@(() => Nav("/settings"))">SETTINGS</MudButton>
+                
+                <MudButton StartIcon="@Icons.Material.Filled.Download" Variant="Variant.Outlined" FullWidth="true" 
+                           OnClick="@(() => Nav("/settings"))">EXPORT DATA</MudButton>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+</MudContainer>
+
+<style>
+    .cursor-pointer { cursor: pointer; }
+    .hover-effect:hover { background-color: rgba(0,0,0,0.05) !important; transform: translateY(-2px); transition: all 0.2s ease; }
+    .font-weight-bold { font-weight: 700; }
+</style>
+
+@code {
+    private StreakInfo? _streakInfo = new();
+    private AnalyticsViewModel? _vm = new();
+    private List<JournalEntry> _recentEntries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Initial render cycle can proceed with default values
+            if (AuthService.CurrentUserId == 0)
+            {
+                // Delay navigation if we are in the middle of a render
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            _streakInfo = await JournalService.GetStreakInfoAsync() ?? new StreakInfo();
+            
+            var startOfMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            _vm = await AnalyticsService.GetAnalyticsAsync(startOfMonth, DateTime.Today) ?? new AnalyticsViewModel();
+            
+            _recentEntries = await JournalService.GetPagedEntriesAsync(1, 4) ?? new List<JournalEntry>();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Dashboard Error: {ex}");
+            if (Snackbar != null)
+            {
+                Snackbar.Add("Failed to refresh dashboard data.", Severity.Warning);
+            }
+        }
+    }
+
+    private void Nav(string url)
+    {
+        if (Navigation != null)
+        {
+            Navigation.NavigateTo(url);
+        }
+    }
+
+    private string GetGreeting()
+    {
+        var hour = DateTime.Now.Hour;
+        if (hour < 12) return "Good morning";
+        if (hour < 17) return "Good afternoon";
+        return "Good evening";
+    }
+}

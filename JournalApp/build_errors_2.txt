@@ -1,0 +1,15 @@
+﻿  Determining projects to restore...
+  All projects are up-to-date for restore.
+C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\Components\Shared\MoodSelector.razor(9,17): warning RZ10012: Found markup element with unexpected name 'MudSelectGroup'. If this is intended to be a component, add a @using directive for its namespace. [C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\JournalApp.csproj::TargetFramework=net9.0-windows10.0.19041.0]
+C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\Services\ExportService.cs(13,30): error CS0246: The type or namespace name 'IExportService' could not be found (are you missing a using directive or an assembly reference?) [C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\JournalApp.csproj::TargetFramework=net9.0-windows10.0.19041.0]
+C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\Components\Shared\ExportDialog.razor(2,9): error CS0246: The type or namespace name 'IExportService' could not be found (are you missing a using directive or an assembly reference?) [C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\JournalApp.csproj::TargetFramework=net9.0-windows10.0.19041.0]
+
+Build FAILED.
+
+C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\Components\Shared\MoodSelector.razor(9,17): warning RZ10012: Found markup element with unexpected name 'MudSelectGroup'. If this is intended to be a component, add a @using directive for its namespace. [C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\JournalApp.csproj::TargetFramework=net9.0-windows10.0.19041.0]
+C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\Services\ExportService.cs(13,30): error CS0246: The type or namespace name 'IExportService' could not be found (are you missing a using directive or an assembly reference?) [C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\JournalApp.csproj::TargetFramework=net9.0-windows10.0.19041.0]
+C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\Components\Shared\ExportDialog.razor(2,9): error CS0246: The type or namespace name 'IExportService' could not be found (are you missing a using directive or an assembly reference?) [C:\Users\ckabi\OneDrive\Desktop\App dev\maui\JournalApp\JournalApp.csproj::TargetFramework=net9.0-windows10.0.19041.0]
+    1 Warning(s)
+    2 Error(s)
+
+Time Elapsed 00:00:10.82

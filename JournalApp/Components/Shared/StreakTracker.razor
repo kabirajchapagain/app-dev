@@ -1,0 +1,54 @@
+@inject IJournalService JournalService
+
+<MudPaper Elevation="4" Class="pa-4 mb-4 mud-width-full">
+    <MudGrid Justify="Justify.SpaceEvenly" AlignItems="AlignItems.Center">
+        <MudItem xs="4" Class="text-center">
+            <MudText Typo="Typo.h5">🔥 @_info.CurrentStreak</MudText>
+            <MudText Typo="Typo.caption">Current Streak</MudText>
+        </MudItem>
+        <MudItem xs="4" Class="text-center">
+            <MudText Typo="Typo.h5">🏆 @_info.LongestStreak</MudText>
+            <MudText Typo="Typo.caption">Longest Streak</MudText>
+        </MudItem>
+        <MudItem xs="4" Class="text-center">
+            <MudText Typo="Typo.h5">📅 @_info.MissedDays.Count</MudText>
+            <MudText Typo="Typo.caption">Missed (30d)</MudText>
+        </MudItem>
+        <MudItem xs="12">
+            <MudProgressLinear Color="Color.Primary" Value="@_progress" Class="my-2" />
+            <MudText Typo="Typo.body2" Align="Align.Center">@_message</MudText>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@code {
+    private StreakInfo _info = new();
+    private double _progress = 0;
+    private string _message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try 
+        {
+            _info = await JournalService.GetStreakInfoAsync() ?? new();
+            _progress = (_info.EntriesLast30Days / 30.0) * 100;
+            SetMessage();
+        }
+        catch 
+        {
+            // Silent fail
+        }
+    }
+
+    private void SetMessage()
+    {
+        if (_info.CurrentStreak == 0)
+            _message = "Start your journey today! ✨";
+        else if (_info.CurrentStreak < 3)
+            _message = "Off to a great start! Keep it up! 🚀";
+        else if (_info.CurrentStreak < 7)
+            _message = "You're on fire! Don't stop now! 🔥";
+        else
+            _message = "Amazing consistency! You're a pro! 🌟";
+    }
+}

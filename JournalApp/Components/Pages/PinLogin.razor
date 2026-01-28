@@ -1,0 +1,66 @@
+@page "/login"
+@layout EmptyLayout
+@inject IAuthService AuthService
+@inject NavigationManager NavManager
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex align-center justify-center mud-width-full" Style="height: 100vh;">
+    <MudPaper Elevation="25" Class="pa-8" Width="100%">
+        <MudText Typo="Typo.h4" Align="Align.Center" GutterBottom="true">Welcome Back</MudText>
+        <MudText Typo="Typo.body1" Align="Align.Center">Enter your PIN to access.</MudText>
+        
+        <MudTextField @bind-Value="pin" Label="PIN" InputType="InputType.Password" 
+                      Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Lock" 
+                      Immediate="true"
+                      OnKeyDown="@EnterKey" />
+        
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" FullWidth="true" OnClick="Login">Login</MudButton>
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-2">@error</MudAlert>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    string pin = "";
+    string error = "";
+
+    private async Task Login()
+    {
+        if (string.IsNullOrEmpty(pin)) 
+        {
+            Snackbar.Add("Please enter your PIN", Severity.Info);
+            return;
+        }
+        
+        try 
+        {
+            bool isValid = await AuthService.ValidatePinAsync(pin);
+            if (isValid)
+            {
+                Snackbar.Add("Login Successful", Severity.Success);
+                NavManager.NavigateTo("/dashboard");
+            }
+            else
+            {
+                error = "Invalid PIN. Please try again.";
+                Snackbar.Add("Invalid PIN", Severity.Error);
+                pin = "";
+            }
+        }
+        catch (Exception ex)
+        {
+            error = $"An error occurred: {ex.Message}";
+            Snackbar.Add("Login error", Severity.Error);
+        }
+    }
+
+    private async Task EnterKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await Login();
+        }
+    }
+}

@@ -1,0 +1,21 @@
+# .NET / MAUI
+**/bin/
+**/obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
+
+# VS Code
+.vscode/
+
+# WebView2 / Edge cache
+**/EBWebView/

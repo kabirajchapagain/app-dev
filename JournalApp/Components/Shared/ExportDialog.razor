@@ -1,0 +1,62 @@
+@using JournalApp.Services
+@inject IExportService ExportService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">Select the date range for your journal export.</MudText>
+        <MudDateRangePicker Label="Export Range" @bind-DateRange="_dateRange" />
+        
+        @if (_exporting)
+        {
+            <MudStack AlignItems="AlignItems.Center" Class="mt-4">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                <MudText Typo="Typo.caption">Generating PDF...</MudText>
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_exporting">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="PerformExport" Disabled="_exporting || _dateRange.Start == null || _dateRange.End == null">
+            Export PDF
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = default!;
+
+    private DateRange _dateRange = new DateRange(DateTime.Today.AddDays(-30), DateTime.Today);
+    private bool _exporting = false;
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task PerformExport()
+    {
+        if (_dateRange.Start == null || _dateRange.End == null) return;
+
+        _exporting = true;
+        try
+        {
+            var pdfData = await ExportService.GeneratePdfAsync(_dateRange.Start.Value, _dateRange.End.Value);
+            
+            var fileName = $"Journal_Export_{_dateRange.Start.Value:yyyyMMdd}_{_dateRange.End.Value:yyyyMMdd}.pdf";
+            
+            // Trigger download via JSInterop
+            var base64 = Convert.ToBase64String(pdfData);
+            await JSRuntime.InvokeVoidAsync("downloadFile", fileName, "application/pdf", base64);
+            
+            Snackbar.Add("Export successful!", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Export failed: " + ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+}

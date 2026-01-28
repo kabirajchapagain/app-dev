@@ -1,0 +1,65 @@
+@using Markdig
+@inject IJSRuntime JSRuntime
+
+<MudPaper Elevation="0" Class="pa-0 mud-width-full">
+    <MudToolBar Dense="true" Class="gap-2 pa-0 mb-2">
+        <MudIconButton Icon="@Icons.Material.Filled.FormatBold" OnClick="@(() => Insert("**bold**"))" Title="Bold" />
+        <MudIconButton Icon="@Icons.Material.Filled.FormatItalic" OnClick="@(() => Insert("*italic*"))" Title="Italic" />
+        <MudIconButton Icon="@Icons.Material.Filled.Title" OnClick="@(() => Insert("\n# Heading"))" Title="Heading" />
+        <MudIconButton Icon="@Icons.Material.Filled.FormatListBulleted" OnClick="@(() => Insert("\n- "))" Title="List" />
+        <MudIconButton Icon="@Icons.Material.Filled.Link" OnClick="@(() => Insert("[Link Name](url)"))" Title="Link" />
+        <MudSpacer />
+        <MudToggleIconButton @bind-Toggled="_previewMode" 
+                            Icon="@Icons.Material.Filled.Visibility" Color="@Color.Default"
+                            ToggledIcon="@Icons.Material.Filled.VisibilityOff" ToggledColor="@Color.Primary"
+                            Title="Toggle Preview" />
+    </MudToolBar>
+
+    <MudGrid Spacing="1">
+        <MudItem xs="12" sm="@(_previewMode ? 6 : 12)">
+            <MudTextField @bind-Value="Value" id="markdown-editor"
+                          Label="Content" Lines="15" Variant="Variant.Outlined" 
+                          OnInput="OnInputHandler"
+                          Immediate="true" />
+        </MudItem>
+        @if (_previewMode)
+        {
+            <MudItem xs="12" sm="6">
+                <MudPaper Outlined="true" Class="pa-4 mud-height-full overflow-auto" Style="max-height: 480px;">
+                    @((MarkupString)_htmlContent)
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+</MudPaper>
+
+@code {
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private string _htmlContent = "";
+    private bool _previewMode = true;
+
+    protected override void OnParametersSet()
+    {
+        RenderPreview();
+    }
+
+    private async Task Insert(string syntax)
+    {
+        await JSRuntime.InvokeVoidAsync("insertAtCursor", "markdown-editor", syntax);
+    }
+
+    private async Task OnInputHandler(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString() ?? "";
+        await ValueChanged.InvokeAsync(Value);
+        RenderPreview();
+    }
+
+    private void RenderPreview()
+    {
+        var pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
+        _htmlContent = Markdown.ToHtml(Value, pipeline);
+    }
+}

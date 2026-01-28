@@ -1,0 +1,6 @@
+﻿@page "/old-home"
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = null!;
+    protected override void OnInitialized() => Nav.NavigateTo("/dashboard", true);
+}

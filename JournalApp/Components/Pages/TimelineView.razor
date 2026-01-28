@@ -1,0 +1,139 @@
+@page "/timeline"
+@inject IJournalService JournalService
+@inject IMoodRepository MoodRepository
+@inject ITagRepository TagRepository
+@inject NavigationManager NavigationManager
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <StreakTracker />
+    
+    <div class="d-flex align-center justify-space-between mb-4">
+        <MudText Typo="Typo.h4">Journal Timeline</MudText>
+        <MudChip T="string" Color="Color.Info" Variant="Variant.Text" Icon="@Icons.Material.Filled.PieChart">Total Entries: @_entries.Count</MudChip>
+    </div>
+
+    <MudPaper Class="pa-4 mb-4">
+        <MudGrid>
+            <MudItem xs="12" sm="4">
+                <MudTextField @bind-Value="_filters.SearchText" Label="Search" 
+                              Variant="Variant.Outlined" Adornment="Adornment.End" 
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              OnValueChange="RefreshData" Immediate="true" />
+            </MudItem>
+            <MudItem xs="12" sm="8" Class="d-flex align-center gap-2">
+                <MudDateRangePicker Label="Date Range" @bind-DateRange="_dateRange" Clearable="true" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RefreshData">Apply Filters</MudButton>
+            </MudItem>
+            
+            <MudItem xs="12" sm="6">
+                <MudSelect T="int" Label="Moods" MultiSelection="true" @bind-SelectedValues="_selectedMoods" AdornmentIcon="@Icons.Material.Filled.Mood">
+                    @foreach (var mood in _allMoods)
+                    {
+                        <MudSelectItem T="int" Value="@mood.Id">@mood.Emoji @mood.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="int" Label="Tags" MultiSelection="true" @bind-SelectedValues="_selectedTags" AdornmentIcon="@Icons.Material.Filled.Tag">
+                    @foreach (var tag in _allTags)
+                    {
+                        <MudSelectItem T="int" Value="@tag.Id">@tag.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <MudTable Items="@_entries" Hover="true" Breakpoint="Breakpoint.Sm" 
+              Loading="@_loading" OnRowClick="@((TableRowClickEventArgs<JournalEntry> e) => OnRowClick(e))">
+        <HeaderContent>
+            <MudTh>Date</MudTh>
+            <MudTh>Title</MudTh>
+            <MudTh>Moods</MudTh>
+            <MudTh>Tags</MudTh>
+            <MudTh>Words</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Date">@context.Date.ToShortDateString()</MudTd>
+            <MudTd DataLabel="Title">
+                <MudText Typo="Typo.body1">@context.Title</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@(context.Content.Length > 100 ? context.Content.Substring(0, 100) + "..." : context.Content)</MudText>
+            </MudTd>
+            <MudTd DataLabel="Moods">
+                @if (context.Moods != null)
+                {
+                    @foreach (var em in context.Moods.OrderByDescending(x => x.IsPrimary))
+                    {
+                        @if (em.Mood != null)
+                        {
+                            <MudTooltip Text="@em.Mood.Name">
+                                <MudChip T="string" Size="Size.Small" Color="@(em.IsPrimary ? Color.Primary : Color.Default)" Variant="Variant.Filled">@em.Mood.Emoji</MudChip>
+                            </MudTooltip>
+                        }
+                    }
+                }
+            </MudTd>
+            <MudTd DataLabel="Tags">
+                <div class="d-flex flex-wrap gap-1">
+                    @if (context.Tags != null)
+                    {
+                        @foreach (var et in context.Tags.Take(3))
+                        {
+                            @if (et.Tag != null)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@et.Tag.Name</MudChip>
+                            }
+                        }
+                        @if (context.Tags.Count > 3)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">+@(context.Tags.Count - 3)</MudChip>
+                        }
+                    }
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Words">@context.WordCount</MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No journal entries found matching your criteria.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<JournalEntry> _entries = new();
+    private List<Mood> _allMoods = new();
+    private List<Tag> _allTags = new();
+    private bool _loading = true;
+
+    private EntryFilterOptions _filters = new();
+    private DateRange _dateRange = new();
+    private IEnumerable<int> _selectedMoods = new HashSet<int>();
+    private IEnumerable<int> _selectedTags = new HashSet<int>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allMoods = await MoodRepository.GetAllAsync();
+        _allTags = await TagRepository.GetAllAsync();
+        await RefreshData();
+    }
+
+    private async Task RefreshData()
+    {
+        _loading = true;
+        _filters.StartDate = _dateRange?.Start;
+        _filters.EndDate = _dateRange?.End;
+        _filters.MoodIds = _selectedMoods.ToList();
+        _filters.TagIds = _selectedTags.ToList();
+
+        _entries = await JournalService.SearchEntriesAsync(_filters);
+        _loading = false;
+    }
+
+    private void OnRowClick(TableRowClickEventArgs<JournalEntry> e)
+    {
+        NavigationManager.NavigateTo($"/editor/{e.Item.Date:yyyy-MM-dd}");
+    }
+}

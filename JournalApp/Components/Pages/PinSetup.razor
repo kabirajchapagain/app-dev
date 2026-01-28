@@ -1,0 +1,59 @@
+@page "/setup"
+@layout EmptyLayout
+@inject IAuthService AuthService
+@inject NavigationManager NavManager
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex align-center justify-center mud-width-full" Style="height: 100vh;">
+    <MudPaper Elevation="25" Class="pa-8" Width="100%">
+        <MudText Typo="Typo.h4" Align="Align.Center" GutterBottom="true">Setup PIN</MudText>
+        <MudText Typo="Typo.body1" Align="Align.Center">Create a secure PIN for your journal.</MudText>
+        
+        <MudForm @ref="form" @bind-IsValid="@success">
+            <MudTextField T="string" @bind-Value="pin" Label="PIN" HelperText="4-6 digits" InputType="InputType.Password" 
+                          Required="true" RequiredError="PIN is required!" Immediate="true"
+                          Validation="@(new Func<string, string?>(ValidatePinLength))" />
+                          
+            <MudTextField T="string" @bind-Value="confirmPin" Label="Confirm PIN" InputType="InputType.Password"
+                          Required="true" RequiredError="Confirm PIN is required!" Immediate="true"
+                          Validation="@(new Func<string, string?>(ValidateMatch))" />
+        </MudForm>
+        
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" FullWidth="true" OnClick="Submit" Disabled="@(!success)">Set PIN</MudButton>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    string pin = "";
+    string confirmPin = "";
+    bool success;
+    MudForm? form;
+
+    private string? ValidatePinLength(string arg)
+    {
+        if (string.IsNullOrEmpty(arg)) return "Required";
+        if (!arg.All(char.IsDigit)) return "Numeric only";
+        if (arg.Length < 4 || arg.Length > 6) return "4-6 digits";
+        return null;
+    }
+
+    private string? ValidateMatch(string arg)
+    {
+        if (arg != pin) return "PINs do not match";
+        return null;
+    }
+
+    private async Task Submit()
+    {
+        if (form != null)
+        {
+            await form.Validate();
+            if (success)
+            {
+                await AuthService.SetupPinAsync(pin);
+                Snackbar.Add("PIN Set Successfully!", Severity.Success);
+                NavManager.NavigateTo("/dashboard");
+            }
+        }
+    }
+}

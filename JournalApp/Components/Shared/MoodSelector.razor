@@ -1,0 +1,84 @@
+@inject IMoodRepository MoodRepository
+
+<MudGrid>
+    <MudItem xs="12" sm="6">
+        <MudSelect T="int?" Label="Primary Mood" Value="PrimaryMoodId" ValueChanged="OnPrimaryChanged" 
+                   Required="true" RequiredError="Primary mood is required">
+            @foreach (var mood in _moods)
+            {
+                <MudSelectItem T="int?" Value="@mood.Id">@mood.Emoji @mood.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudAutocomplete T="Mood" Label="Secondary Moods (Max 2)" 
+                        SearchFunc="SearchSecondaryMoods"
+                        Value="null"
+                        ValueChanged="AddSecondaryMood"
+                        ToStringFunc="@(m => m == null ? "" : $"{m.Emoji} {m.Name}")"
+                        ResetValueOnEmptyText="true"
+                        CoerceText="true" CoerceValue="true"
+                        placeholder="Search for moods...">
+            <ItemTemplate Context="mood">
+                <MudText>@mood.Emoji @mood.Name</MudText>
+            </ItemTemplate>
+        </MudAutocomplete>
+        <div class="mt-2 d-flex flex-wrap gap-1">
+            @foreach (var moodId in SecondaryMoodIds)
+            {
+                var m = _moods.FirstOrDefault(x => x.Id == moodId);
+                if (m != null)
+                {
+                    <MudChip T="int" OnClose="@(() => RemoveSecondaryMood(moodId))" Color="Color.Secondary" Variant="Variant.Filled">@m.Emoji @m.Name</MudChip>
+                }
+            }
+        </div>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [Parameter] public int? PrimaryMoodId { get; set; }
+    [Parameter] public List<int> SecondaryMoodIds { get; set; } = new();
+    [Parameter] public EventCallback<(int? primary, List<int> secondary)> OnChange { get; set; }
+
+    private List<Mood> _moods = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _moods = await MoodRepository.GetAllAsync();
+    }
+
+    private async Task OnPrimaryChanged(int? id)
+    {
+        PrimaryMoodId = id;
+        await OnChange.InvokeAsync((PrimaryMoodId, SecondaryMoodIds));
+    }
+
+    private async Task AddSecondaryMood(Mood mood)
+    {
+        if (mood == null) return;
+        if (SecondaryMoodIds.Count >= 2) return;
+        if (mood.Id == PrimaryMoodId) return;
+        if (SecondaryMoodIds.Contains(mood.Id)) return;
+
+        SecondaryMoodIds.Add(mood.Id);
+        await OnChange.InvokeAsync((PrimaryMoodId, SecondaryMoodIds));
+    }
+
+    private async Task RemoveSecondaryMood(int id)
+    {
+        SecondaryMoodIds.Remove(id);
+        await OnChange.InvokeAsync((PrimaryMoodId, SecondaryMoodIds));
+    }
+
+    private Task<IEnumerable<Mood>> SearchSecondaryMoods(string value, CancellationToken token)
+    {
+        if (string.IsNullOrEmpty(value))
+            return Task.FromResult<IEnumerable<Mood>>(_moods.Where(m => m.Id != PrimaryMoodId && !SecondaryMoodIds.Contains(m.Id)));
+
+        return Task.FromResult<IEnumerable<Mood>>(_moods.Where(x => 
+            x.Id != PrimaryMoodId && 
+            !SecondaryMoodIds.Contains(x.Id) && 
+            x.Name.Contains(value, StringComparison.OrdinalIgnoreCase)));
+    }
+}

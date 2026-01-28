@@ -1,0 +1,93 @@
+@page "/calendar"
+@inject IJournalService JournalService
+@inject NavigationManager NavigationManager
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-4">Journal Calendar</MudText>
+    
+    <MudGrid>
+        <MudItem xs="12" md="8">
+            <MudPaper Elevation="4" Class="pa-4">
+                <MudDatePicker PickerVariant="PickerVariant.Static" 
+                              Date="_selectedDate" 
+                              DateChanged="OnDateSelected"
+                              AdditionalDateClassesFunc="GetDateClass" 
+                              Rounded="true" 
+                              Elevation="0"
+                              Color="Color.Primary" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="4" Class="pa-4 mud-height-full">
+                <MudText Typo="Typo.h6" GutterBottom="true">Legend</MudText>
+                <MudList T="string">
+                    <MudListItem Icon="@Icons.Material.Filled.Circle" IconColor="Color.Success">Positive Mood</MudListItem>
+                    <MudListItem Icon="@Icons.Material.Filled.Circle" IconColor="Color.Warning">Neutral Mood</MudListItem>
+                    <MudListItem Icon="@Icons.Material.Filled.Circle" IconColor="Color.Error">Negative Mood</MudListItem>
+                    <MudListItem Icon="@Icons.Material.Filled.Square" IconColor="Color.Default">No Entry</MudListItem>
+                </MudList>
+                
+                @if (_hoverEntry != null)
+                {
+                    <MudDivider Class="my-4" />
+                    <MudText Typo="Typo.subtitle1"><b>@_hoverEntry.Date.ToShortDateString()</b></MudText>
+                    <MudText Typo="Typo.body1">@_hoverEntry.Title</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">Words: @_hoverEntry.WordCount</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+<style>
+    .entry-positive { background-color: var(--mud-palette-success-lighten) !important; color: white !important; font-weight: bold; border-radius: 50%; }
+    .entry-neutral { background-color: var(--mud-palette-warning-lighten) !important; color: white !important; font-weight: bold; border-radius: 50%; }
+    .entry-negative { background-color: var(--mud-palette-error-lighten) !important; color: white !important; font-weight: bold; border-radius: 50%; }
+    .today-border { border: 2px solid var(--mud-palette-info) !important; border-radius: 50%; }
+</style>
+
+@code {
+    private DateTime? _selectedDate = DateTime.Today;
+    private List<JournalEntry> _monthEntries = new();
+    private JournalEntry? _hoverEntry;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMonthEntries(DateTime.Today);
+    }
+
+    private async Task LoadMonthEntries(DateTime date)
+    {
+        var start = new DateTime(date.Year, date.Month, 1).AddMonths(-1);
+        var end = new DateTime(date.Year, date.Month, 1).AddMonths(2).AddDays(-1);
+        _monthEntries = await JournalService.GetEntryDatesInRangeAsync(start, end);
+    }
+
+    private string GetDateClass(DateTime date)
+    {
+        string classes = "";
+        if (date.Date == DateTime.Today) classes += " today-border";
+
+        var entry = _monthEntries.FirstOrDefault(e => e.Date.Date == date.Date);
+        if (entry != null)
+        {
+            var primaryMood = entry.Moods.FirstOrDefault(m => m.IsPrimary)?.Mood;
+            if (primaryMood != null)
+            {
+                if (primaryMood.Category == "Positive") classes += " entry-positive";
+                else if (primaryMood.Category == "Neutral") classes += " entry-neutral";
+                else if (primaryMood.Category == "Negative") classes += " entry-negative";
+            }
+        }
+
+        return classes.Trim();
+    }
+
+    private void OnDateSelected(DateTime? date)
+    {
+        if (date.HasValue)
+        {
+            NavigationManager.NavigateTo($"/editor/{date.Value:yyyy-MM-dd}");
+        }
+    }
+}

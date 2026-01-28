@@ -1,0 +1,123 @@
+@page "/settings"
+@using JournalApp.Services
+@using JournalApp.Components.Shared
+@inject IThemeService ThemeService
+@inject IAuthService AuthService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-8">
+    <MudText Typo="Typo.h4" GutterBottom="true">Settings</MudText>
+
+    <MudGrid>
+        <!-- Appearance -->
+        <MudItem xs="12">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-4">Appearance</MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudText Typo="Typo.body1">Application Theme</MudText>
+                    <MudToggleGroup T="string" Value="@_currentTheme" ValueChanged="OnThemeChanged" SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" CheckMark="false">
+                        <MudToggleItem Value="@("Light")">Light</MudToggleItem>
+                        <MudToggleItem Value="@("Dark")">Dark</MudToggleItem>
+                    </MudToggleGroup>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Security -->
+        <MudItem xs="12">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-4">Security</MudText>
+                <MudStack Spacing="3">
+                    <MudText Typo="Typo.body1">Change Security PIN</MudText>
+                    <MudTextField @bind-Value="_currentPin" Label="Current PIN" InputType="InputType.Password" MaxLength="6" Variant="Variant.Outlined" />
+                    <MudTextField @bind-Value="_newPin" Label="New PIN (4-6 digits)" InputType="InputType.Password" MaxLength="6" Variant="Variant.Outlined" />
+                    <MudTextField @bind-Value="_confirmPin" Label="Confirm New PIN" InputType="InputType.Password" MaxLength="6" Variant="Variant.Outlined" />
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ChangePinAsync" Class="mt-2">Update PIN</MudButton>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Data Management -->
+        <MudItem xs="12">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-4">Data Management</MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudStack>
+                        <MudText Typo="Typo.body1">Export Journal</MudText>
+                        <MudText Typo="Typo.caption">Download your journal entries as a PDF document.</MudText>
+                    </MudStack>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.PictureAsPdf" OnClick="OpenExportDialog">Export PDF</MudButton>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" Class="d-flex justify-center mt-4">
+            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="Logout">Logout</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private string _currentTheme = "Light";
+    private string _currentPin = "";
+    private string _newPin = "";
+    private string _confirmPin = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _currentTheme = await ThemeService.GetThemeAsync();
+    }
+
+    private async Task OnThemeChanged(string theme)
+    {
+        _currentTheme = theme;
+        await ThemeService.SetThemeAsync(theme);
+        Snackbar.Add($"Theme updated to {theme}", Severity.Success);
+    }
+
+    private async Task ChangePinAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_currentPin) || string.IsNullOrWhiteSpace(_newPin))
+        {
+            Snackbar.Add("Please fill in all PIN fields.", Severity.Warning);
+            return;
+        }
+
+        if (_newPin.Length < 4 || _newPin.Length > 6)
+        {
+            Snackbar.Add("New PIN must be between 4 and 6 digits.", Severity.Warning);
+            return;
+        }
+
+        if (_newPin != _confirmPin)
+        {
+            Snackbar.Add("New PINs do not match.", Severity.Error);
+            return;
+        }
+
+        bool isValid = await AuthService.ValidatePinAsync(_currentPin);
+        if (!isValid)
+        {
+            Snackbar.Add("Current PIN is incorrect.", Severity.Error);
+            return;
+        }
+
+        await AuthService.SetupPinAsync(_newPin);
+        Snackbar.Add("PIN successfully updated.", Severity.Success);
+        _currentPin = _newPin = _confirmPin = "";
+    }
+
+    private async Task OpenExportDialog()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true };
+        await DialogService.ShowAsync<ExportDialog>("Export Journal", options);
+    }
+
+    private void Logout()
+    {
+        // Simple logout by going back to login
+        Navigation.NavigateTo("/");
+    }
+}

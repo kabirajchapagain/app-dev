@@ -1,0 +1,91 @@
+@inject NavigationManager NavManager
+@inject IAuthService AuthService
+@inject IThemeService ThemeService
+@implements IDisposable
+
+<MudThemeProvider @bind-IsDarkMode="_isDarkMode" Theme="_customTheme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<Router AppAssembly="@typeof(MauiProgram).Assembly">
+    <Found Context="routeData">
+        <ErrorBoundary @ref="_errorBoundary">
+            <ChildContent>
+                <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+                <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+            </ChildContent>
+            <ErrorContent Context="ex">
+                <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="ma-4">
+                    <MudText Typo="Typo.h6">Something went wrong.</MudText>
+                    <MudText Typo="Typo.body2">@ex.Message</MudText>
+                    <details style="white-space: pre-wrap; font-size: x-small; max-height: 200px; overflow: auto;">
+                        @ex.StackTrace
+                    </details>
+                    <MudButton OnClick="@(() => _errorBoundary?.Recover())" Variant="Variant.Filled" Color="Color.Surface" Class="mt-2 text-dark">Try Again</MudButton>
+                </MudAlert>
+            </ErrorContent>
+        </ErrorBoundary>
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <p role="alert">Sorry, there's nothing at this address.</p>
+        </LayoutView>
+    </NotFound>
+</Router>
+
+@code {
+    private ErrorBoundary? _errorBoundary;
+    private bool _isDarkMode;
+    private MudTheme _customTheme = new MudTheme()
+    {
+        PaletteLight = new PaletteLight()
+        {
+            Primary = "#3f51b5",
+            Secondary = "#f50057",
+            AppbarBackground = "#3f51b5",
+        },
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#818cf8",
+            Secondary = "#f472b6",
+            Background = "#0f172a",
+            Surface = "#1e293b",
+            AppbarBackground = "#0f172a",
+            DrawerBackground = "#111827",
+            TextPrimary = "#f8fafc",
+            TextSecondary = "#94a3b8",
+            ActionDefault = "#94a3b8",
+            ActionDisabled = "rgba(148, 163, 184, 0.3)",
+            Divider = "rgba(148, 163, 184, 0.1)",
+            TableLines = "rgba(148, 163, 184, 0.1)",
+            BackgroundGray = "#111827",
+        }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        ThemeService.OnThemeChanged += HandleThemeChange;
+        
+        // Initial theme load
+        if (AuthService.CurrentUserId != 0)
+        {
+            var theme = await ThemeService.GetThemeAsync();
+            _isDarkMode = theme == "Dark";
+        }
+    }
+
+    private void HandleThemeChange()
+    {
+        InvokeAsync(async () => {
+             var theme = await ThemeService.GetThemeAsync();
+             _isDarkMode = theme == "Dark";
+             StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        ThemeService.OnThemeChanged -= HandleThemeChange;
+    }
+}

@@ -1,0 +1,83 @@
+@inject ITagRepository TagRepository
+
+<MudAutocomplete T="string" Label="Tags" 
+                SearchFunc="SearchTags"
+                Value="@_textValue"
+                ValueChanged="OnTagSelected"
+                CoerceText="true" CoerceValue="false"
+                ResetValueOnEmptyText="true"
+                AdornmentIcon="@Icons.Material.Filled.Tag"
+                placeholder="Search or add custom tags...">
+</MudAutocomplete>
+
+<div class="mt-2 d-flex flex-wrap gap-1">
+    @foreach (var tagId in SelectedTagIds)
+    {
+        var tag = _allTags.FirstOrDefault(t => t.Id == tagId);
+        if (tag != null)
+        {
+            <MudChip T="int" Color="Color.Info" OnClose="@(() => RemoveTag(tagId))" Variant="Variant.Text">@tag.Name</MudChip>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public List<int> SelectedTagIds { get; set; } = new();
+    [Parameter] public EventCallback<List<int>> OnChange { get; set; }
+
+    private List<Tag> _allTags = new();
+    private string _textValue = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allTags = await TagRepository.GetAllAsync();
+    }
+
+    private async Task OnTagSelected(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+
+        var existing = _allTags.FirstOrDefault(t => t.Name.Equals(value, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            if (!SelectedTagIds.Contains(existing.Id))
+            {
+                SelectedTagIds.Add(existing.Id);
+            }
+        }
+        else
+        {
+            // Create custom tag
+            var newTag = new Tag { Name = value, IsPrebuilt = false };
+            newTag = await TagRepository.CreateAsync(newTag);
+            _allTags.Add(newTag);
+            SelectedTagIds.Add(newTag.Id);
+        }
+
+        _textValue = "";
+        await OnChange.InvokeAsync(SelectedTagIds);
+    }
+
+    private async Task RemoveTag(int id)
+    {
+        SelectedTagIds.Remove(id);
+        await OnChange.InvokeAsync(SelectedTagIds);
+    }
+
+    private async Task<IEnumerable<string>> SearchTags(string value, CancellationToken token)
+    {
+        if (string.IsNullOrEmpty(value))
+            return _allTags.Where(t => !SelectedTagIds.Contains(t.Id)).Select(t => t.Name);
+
+        var matches = _allTags.Where(t => t.Name.Contains(value, StringComparison.OrdinalIgnoreCase) && !SelectedTagIds.Contains(t.Id))
+                             .Select(t => t.Name)
+                             .ToList();
+
+        if (!matches.Any(m => m.Equals(value, StringComparison.OrdinalIgnoreCase)))
+        {
+            matches.Insert(0, value); // Option to create custom
+        }
+
+        return matches;
+    }
+}
